@@ -702,8 +702,8 @@ const serviceConfigs = [
     name: 'Emby',
     baseOption: selectBaseOption,
     direct: true,
-    // Emby 组只包含所有地区节点分组和所有节点，不要其他分组
-    includeRegionGroupsAndAllNodes: true,
+    // Emby 组只要直连策略组和所有节点，不要其他分组
+    includeDirectGroupAndAllNodes: true,
     providers: {
       emby: {
         ...ruleProviderCommonDomain,
@@ -1224,9 +1224,6 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     icon: `${iconBaseUrl}Proxy.svg`,
   });
 
-  // 全部地区/倍率/家宽策略组名（含地区自动选择组），供 includeRegionGroupsAndAllNodes 的组（如 Emby）引用
-  const allRegionGroupNames = generatedRegionGroups.map((g) => g.name);
-
   for (const svc of serviceGroupConfigs) {
     if (!ruleOptionsEnable[svc.name]) continue;
 
@@ -1234,16 +1231,10 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     functionalIpRules.push(...(svc.ipRules || []));
     Object.assign(finalRuleProviders, svc.providers || {});
 
-    const groupProxies = svc.includeRegionGroupsAndAllNodes
-      ? // 只包含所有地区节点分组和所有节点：全部地区/倍率/家宽组（含地区自动选择组）、
-        // 全部订阅/自建节点、全部直连节点。不要默认代理、直连、基础组、分流组等其他分组。
-        [
-          ...new Set([
-            ...allRegionGroupNames,
-            ...allProxiesNames,
-            ...directProxies.map((p) => p.name),
-          ]),
-        ]
+    const groupProxies = svc.includeDirectGroupAndAllNodes
+      ? // 只要直连策略组和所有节点：直连组 + 全部订阅/自建节点。
+        // 直连节点已在直连组里，不再单独列出；不要地区组、默认代理、基础组、分流组等其他分组。
+        [...new Set(['直连', ...allProxiesNames])]
       : svc.includeAll
         ? [...allProxiesNames]
         : svc.reject
