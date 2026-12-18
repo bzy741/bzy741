@@ -702,8 +702,8 @@ const serviceConfigs = [
     name: 'Emby',
     baseOption: selectBaseOption,
     direct: true,
-    // Emby 组只要直连策略组和所有节点，不要其他分组
-    includeDirectGroupAndAllNodes: true,
+    // Emby 组只要：默认代理、手动选择、自动选择、地区分组、直连，再加所有节点
+    includeBaseRegionDirectAndAllNodes: true,
     providers: {
       emby: {
         ...ruleProviderCommonDomain,
@@ -1231,10 +1231,19 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     functionalIpRules.push(...(svc.ipRules || []));
     Object.assign(finalRuleProviders, svc.providers || {});
 
-    const groupProxies = svc.includeDirectGroupAndAllNodes
-      ? // 只要直连策略组和所有节点：直连组 + 全部订阅/自建节点。
-        // 直连节点已在直连组里，不再单独列出；不要地区组、默认代理、基础组、分流组等其他分组。
-        [...new Set(['直连', ...allProxiesNames])]
+    const groupProxies = svc.includeBaseRegionDirectAndAllNodes
+      ? // 只要默认代理、手动选择、自动选择、地区分组（香港/日本/美国等 select 组）、直连，
+        // 再加全部订阅/自建节点。不要负载均衡、地区自动选择组、分流组、漏网之鱼等其他分组；
+        // 直连节点已在直连组里，不再单独列出。
+        [
+          ...new Set([
+            '默认代理',
+            ...baseGroupNames.filter((name) => name !== '负载均衡'),
+            ...groupNamesOfSelect,
+            '直连',
+            ...allProxiesNames,
+          ]),
+        ]
       : svc.includeAll
         ? [...allProxiesNames]
         : svc.reject
