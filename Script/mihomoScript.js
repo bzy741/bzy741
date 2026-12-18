@@ -702,8 +702,8 @@ const serviceConfigs = [
     name: 'Emby',
     baseOption: selectBaseOption,
     direct: true,
-    // Emby 组包含所有节点和所有策略组（仅排除 Emby 自身与 GLOBAL，避免循环引用）
-    includeAllNodesAndGroups: true,
+    // Emby 组只包含所有地区节点分组和所有节点，不要其他分组
+    includeRegionGroupsAndAllNodes: true,
     providers: {
       emby: {
         ...ruleProviderCommonDomain,
@@ -1224,11 +1224,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     icon: `${iconBaseUrl}Proxy.svg`,
   });
 
-  // 全部已启用策略组名（含基础组与分流组），供 includeAllNodesAndGroups 的组（如 Emby）引用
-  const enabledServiceGroupNames = serviceGroupConfigs
-    .filter((svc) => ruleOptionsEnable[svc.name])
-    .map((svc) => svc.name);
-  // 全部地区/倍率/家宽策略组名（含地区自动选择组）
+  // 全部地区/倍率/家宽策略组名（含地区自动选择组），供 includeRegionGroupsAndAllNodes 的组（如 Emby）引用
   const allRegionGroupNames = generatedRegionGroups.map((g) => g.name);
 
   for (const svc of serviceGroupConfigs) {
@@ -1238,18 +1234,11 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     functionalIpRules.push(...(svc.ipRules || []));
     Object.assign(finalRuleProviders, svc.providers || {});
 
-    const groupProxies = svc.includeAllNodesAndGroups
-      ? // 包含所有节点和所有策略组：默认代理、直连、全部基础/分流组（除自身）、
-        // 漏网之鱼、自建/链式组、全部地区组、全部订阅/自建节点、全部直连节点。
-        // 不包含 GLOBAL 与自身，否则会形成循环引用。
+    const groupProxies = svc.includeRegionGroupsAndAllNodes
+      ? // 只包含所有地区节点分组和所有节点：全部地区/倍率/家宽组（含地区自动选择组）、
+        // 全部订阅/自建节点、全部直连节点。不要默认代理、直连、基础组、分流组等其他分组。
         [
           ...new Set([
-            '默认代理',
-            ...(svc.direct ? ['直连'] : []),
-            ...enabledServiceGroupNames.filter((name) => name !== svc.name),
-            '漏网之鱼',
-            ...customGroupNames,
-            ...(chainGroup ? [chainGroup.name] : []),
             ...allRegionGroupNames,
             ...allProxiesNames,
             ...directProxies.map((p) => p.name),
